@@ -100,6 +100,7 @@ h2{font-size:18px;margin:18px 0 10px}
 .dlg{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(320px,88%);background:var(--bg);border-radius:20px;padding:20px;z-index:51}
 .dlg[hidden]{display:none}.dlgbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px}.dlgbtns .small{padding:11px 8px}
 .addbtn{display:inline-flex;align-items:center;gap:6px}.addbtn svg{width:20px;height:20px}
+.phwrap{position:relative}.editbtn{position:absolute;top:8px;right:8px;width:38px;height:38px;border-radius:50%;border:0;background:var(--bg);color:var(--ink);display:grid;place-items:center;padding:0}.editbtn svg{width:24px;height:24px}
 .menu{position:absolute;right:0;top:100%;background:#fff;border:1px solid var(--sand2);border-radius:12px;padding:4px;z-index:6;min-width:150px}
 .menu button{display:block;width:100%;text-align:left;background:none;border:0;padding:10px 12px;font-weight:600}
 </style>
@@ -184,7 +185,8 @@ const designs = CSV.split('\n').slice(1).map((line, i) => {
   })};
   return { id, name, man, area, pmin: +pmin, pmax: +pmax, tags: tags.split(';'), idx: i };
 });
-const allTags = [...new Set(designs.flatMap(d => d.tags))].sort((a, b) => a.localeCompare(b));
+const tagList = () => [...new Set(designs.flatMap(d => d.tags))].sort((a, b) => a.localeCompare(b));
+const phStyle = d => d && d.photo ? `background-image:url('${d.photo}')` : '';
 const allAreas = ['Taipei City','New Taipei City','Keelung City','Taoyuan City','Hsinchu City','Hsinchu County','Miaoli County','Taichung City','Changhua County','Nantou County','Yunlin County','Chiayi City','Chiayi County','Tainan City','Kaohsiung City','Pingtung County','Yilan County','Hualien County','Taitung County','Penghu County','Kinmen County','Lienchiang County'];
 
 
@@ -238,7 +240,7 @@ function compute() {
 const heartSVG = '<svg viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-9.2-9.4C1.6 7.6 3.6 4.5 6.8 4.5c2 0 3.5 1.1 5.2 3 1.7-1.9 3.2-3 5.2-3 3.2 0 5.2 3.1 4 6.6-1.7 4.8-9.2 9.4-9.2 9.4z"/></svg>';
 const heartBtn = d => { const on = !!(me && saved[me.id].includes(d.id));
   return `<button class="heart${on ? ' on' : ''}" data-heart="${d.id}" aria-pressed="${on}" aria-label="${on ? 'Remove from saved' : 'Save'}">${heartSVG}</button>`; };
-const cardHTML = d => `<article><div class="ph" role="button" tabindex="0" data-id="${d.id}" aria-label="Open design by ${esc(d.man)}" style="cursor:pointer"></div>
+const cardHTML = d => `<article><div class="ph" role="button" tabindex="0" data-id="${d.id}" aria-label="Open design by ${esc(d.man)}" style="cursor:pointer;${phStyle(d)}"></div>
   <div class="meta"><div class="mrow"><button class="name" data-id="${d.id}">${esc(d.man)}</button>${heartBtn(d)}</div>
   <div class="sub">${price(d)} · ${esc(d.area)}</div></div></article>`;
 
@@ -312,7 +314,7 @@ function renderWall() {
 let draft = null;
 function openSheet() {
   draft = { tags: new Set(st.tags), min: st.min, max: st.max, area: st.area, by: st.by };
-  $('taglist').innerHTML = allTags.map(t => `<label class="tagrow"><input type="checkbox" value="${esc(t)}" ${draft.tags.has(t) ? 'checked' : ''}><span>${esc(t)}</span></label>`).join('');
+  $('taglist').innerHTML = tagList().map(t => `<label class="tagrow"><input type="checkbox" value="${esc(t)}" ${draft.tags.has(t) ? 'checked' : ''}><span>${esc(t)}</span></label>`).join('');
   $('min').value = draft.min == null ? '' : draft.min;
   $('max').value = draft.max == null ? '' : draft.max;
   $('area').innerHTML = '<option value="">All areas</option>' + allAreas.map(a => `<option ${a === draft.area ? 'selected' : ''}>${esc(a)}</option>`).join('');
@@ -340,18 +342,30 @@ function initSheet() {
 /* ---------- routing ---------- */
 let page = 'home', view = null, backTo = 'home';
 function go(p) {
-  closeSheet(); albumView = null; albumMenu = renameOn = creating = false; page = p; view = null; cur = null; renderPage();
+  workView = null; closeSheet(); albumView = null; albumMenu = renameOn = creating = false; page = p; view = null; cur = null; renderPage();
 }
 function renderPage() {
+  if (isMan() && page === 'album') page = 'home';
+  document.querySelector('.nav [data-p=album]').style.display = isMan() ? 'none' : '';
+  document.querySelector('.nav div').style.gridTemplateColumns = isMan() ? 'repeat(3,1fr)' : 'repeat(4,1fr)';
   document.querySelectorAll('.nav button').forEach(b => b.setAttribute('aria-current', b.dataset.p === page ? 'page' : 'false'));
   $('page').onclick = null;
   ({ home: pageHome, messages: pageMessages, album: pageAlbum, me: pageMe })[page]();
   window.scrollTo(0, 0);
 }
+function confirmDlg(o) {
+  $('dlgT').textContent = o.title; $('dlgP').textContent = o.msg;
+  $('dlgKeep').textContent = o.no; $('dlgYes').textContent = o.yes;
+  $('dlg').hidden = $('dlgBack').hidden = false;
+  const close = () => { $('dlg').hidden = $('dlgBack').hidden = true; };
+  $('dlgKeep').onclick = $('dlgBack').onclick = close;
+  $('dlgYes').onclick = () => { close(); o.onYes(); };
+}
 function needLogin(what) { return `<p class="msg">${what} Log in from the Profile page.</p>`; }
 
 /* ---------- home ---------- */
 function pageHome() {
+  if (isMan()) return pageWorks();
   if (view === 'profile') return renderProfile();
   $('page').innerHTML = `<div class="topbar"><input id="q" class="search" type="search" placeholder="Search style tags" aria-label="Search style tags" value="${esc(st.text)}">
     <button id="filterBtn" class="iconbtn" aria-label="Filters" title="Filters"><svg viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg>${activeCount() ? '<span class="dot"></span>' : ''}</button></div><div id="wall"></div>`;
@@ -359,6 +373,63 @@ function pageHome() {
   $('filterBtn').onclick = openSheet;
   $('wall').onclick = gridClick;
   renderWall();
+}
+
+/* ---------- manicurist: my works ---------- */
+let workSeq = 0, workView = null;   // workView: null (list) or {edit: design|null}
+const manArea = () => (designs.find(d => d.man === MY) || {}).area || 'Taipei City';
+function pageWorks() {
+  if (workView) return renderWorkForm();
+  const mine = designs.filter(d => d.man === MY);
+  $('page').innerHTML = `<div class="line" style="padding-top:16px"><div class="pagehead" style="padding:0">My works</div>
+    <button class="small addbtn" id="addWork">${plusSVG}Add</button></div>
+    ${mine.length ? '<div class="grid" style="margin-top:10px">' + mine.map(d => `<article><div class="phwrap"><div class="ph" style="${phStyle(d)}"></div><button class="editbtn" data-edit="${d.id}" aria-label="Edit ${esc(d.name)}" title="Edit"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="m16.475 5.408l2.117 2.117m-.756-3.982L12.109 9.27a2.1 2.1 0 0 0-.58 1.082L11 13l2.648-.53c.41-.082.786-.283 1.082-.579l5.727-5.727a1.853 1.853 0 1 0-2.621-2.621"/><path d="M19 15v3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h3"/></g></svg></button></div>
+      <div class="meta"><b style="font-size:13px">${esc(d.name)}</b><div class="sub">${price(d)} · ${esc(d.tags.join(', '))}</div></div></article>`).join('') + '</div>'
+      : '<p class="msg sec">No works yet. Tap Add to upload your first one.</p>'}`;
+  $('addWork').onclick = () => { workView = { edit: null }; renderWorkForm(); };
+  $('page').onclick = e => {
+    const ed = e.target.closest('[data-edit]');
+    if (ed) { workView = { edit: designs.find(d => d.id === ed.dataset.edit) }; renderWorkForm(); }
+  };
+}
+function renderWorkForm() {
+  const w = workView.edit, sel = new Set(w ? w.tags : []);
+  let photoUrl = null, photoName = '';
+  $('page').innerHTML = `<button class="back" id="back">← Back</button><h2 style="margin-top:4px">${w ? 'Edit work' : 'Add work'}</h2>
+    <label class="field">Name<input id="wn" type="text" maxlength="40" value="${w ? esc(w.name) : ''}"></label>
+    <div class="field">Photo<div class="filerow"><button type="button" class="small" id="pickBtn">Choose file</button><span id="fname" class="sub">${w && w.photoName ? esc(w.photoName) : ''}</span></div>
+    <input id="photo" type="file" accept="image/*,.heic,.heif" hidden></div>
+    <div class="field">Tags<div class="taglist" style="font-weight:400">${tagList().map(t => `<label class="tagrow"><input type="checkbox" value="${esc(t)}" ${sel.has(t) ? 'checked' : ''}><span>${esc(t)}</span></label>`).join('')}</div></div>
+    <label class="field">New tags (comma separated)<input id="wnew" type="text" placeholder="e.g. gold, cat-eye"></label>
+    <div class="bar" style="margin-top:14px"><label>Min price NT$<input id="wmin" type="number" inputmode="numeric" min="0" value="${w ? w.pmin : ''}"></label>
+    <label>Max price NT$ (optional)<input id="wmax" type="number" inputmode="numeric" min="0" value="${w && w.pmax !== w.pmin ? w.pmax : ''}"></label></div>
+    <p class="msg" id="wmsg" role="status"></p><button class="big" id="wsave">${w ? 'Save changes' : 'Upload work'}</button>${w ? '<button class="ghost" id="wdel" style="color:#C62828;border-color:#C62828">Delete</button>' : ''}`;
+  if (w) $('wdel').onclick = () => confirmDlg({ title: 'Delete this work?', msg: `${w.name} will no longer appear for customers.`, no: 'Keep work', yes: 'Delete work', onYes: () => {
+    designs.splice(designs.indexOf(w), 1);
+    Object.keys(saved).forEach(k => { saved[k] = saved[k].filter(x => x !== w.id); albums[k].forEach(al => al.items = al.items.filter(x => x !== w.id)); });
+    workView = null; pageWorks(); toast('Work deleted'); } });
+  $('back').onclick = () => { workView = null; pageWorks(); };
+  $('pickBtn').onclick = () => $('photo').click();
+  $('photo').onchange = e => {
+    const f = e.target.files[0]; photoUrl = null; photoName = ''; $('fname').textContent = w && w.photoName && !f ? w.photoName : '';
+    if (!f) return;
+    if (!okImg(f)) { e.target.value = ''; $('wmsg').textContent = 'Please choose a photo'; return; }
+    $('wmsg').textContent = ''; photoUrl = URL.createObjectURL(f); photoName = f.name; $('fname').textContent = f.name;
+  };
+  $('wsave').onclick = () => {
+    const name = $('wn').value.trim(), mn = numv($('wmin').value), mxRaw = $('wmax').value, mx = mxRaw === '' ? mn : numv(mxRaw), msg = $('wmsg');
+    const have = tagList(), tags = [...document.querySelectorAll('.taglist input:checked')].map(i => i.value);
+    $('wnew').value.split(',').map(t => t.trim().toLowerCase().replace(/\s+/g, '-')).filter(Boolean).forEach(t => {
+      const ex = have.find(h => h.toLowerCase() === t) || t; if (!tags.includes(ex)) tags.push(ex); });
+    if (!name) return void (msg.textContent = 'Please name your work');
+    if (!tags.length) return void (msg.textContent = 'Add at least one tag');
+    if (mn == null) return void (msg.textContent = 'Please enter a price');
+    if (mx == null || mx < mn) return void (msg.textContent = 'Check your price');
+    if (w) { Object.assign(w, { name, tags, pmin: mn, pmax: mx }); if (photoUrl) { w.photo = photoUrl; w.photoName = photoName; } }
+    else designs.push({ id: 'W' + (++workSeq), name, man: MY, area: manArea(), pmin: mn, pmax: mx, tags, idx: designs.length, photo: photoUrl, photoName });
+    workView = null; pageWorks(); toast(w ? 'Changes saved' : 'Work uploaded');
+  };
+  window.scrollTo(0, 0);
 }
 
 /* ---------- design profile & booking ---------- */
@@ -379,7 +450,7 @@ function renderProfile() {
     <p class="msg" id="formMsg" role="status"></p><button class="big" id="bookBtn">Book</button>`;
   else actions = me ? '<p class="msg sec">Switch to a customer account on the Profile page to book.</p>' : needLogin('To book a slot,');
   $('page').innerHTML = `<button class="back" id="back">← Back</button>
-    <div class="ph"></div>
+    <div class="ph" style="${phStyle(d)}"></div>
     <div class="mrow" style="margin-top:8px"><h2 style="margin:0">${esc(d.man)}</h2>${heartBtn(d)}</div><div class="sub">${price(d)} · ${esc(d.area)}</div>
     <div id="albumArea" style="margin-top:8px"></div>
     <div id="slots"></div>${actions}`;
@@ -498,7 +569,7 @@ function pageAlbum() {
   const all = saved[me.id].map(id => designs.find(d => d.id === id));
   if (albumView && albumView !== 'all' && !my.find(a => a.id === albumView)) albumView = null;
   if (!albumView) {
-    const tile = (id, name, items) => `<button class="tile" data-al="${id}"><div class="ph"></div><b>${esc(name)}</b><span class="sub">${items.length} design${items.length === 1 ? '' : 's'}</span></button>`;
+    const tile = (id, name, items) => `<button class="tile" data-al="${id}"><div class="ph" style="${items.length ? phStyle(designs.find(d => d.id === items[0])) : ''}"></div><b>${esc(name)}</b><span class="sub">${items.length} design${items.length === 1 ? '' : 's'}</span></button>`;
     $('page').innerHTML = `<div class="line" style="padding-top:16px"><div class="pagehead" style="padding:0">Collection</div><button class="small addbtn" data-new aria-label="New album"><svg viewBox="0 0 640 640" aria-hidden="true"><path fill="currentColor" d="M352 128c0-17.7-14.3-32-32-32s-32 14.3-32 32v160H128c-17.7 0-32 14.3-32 32s14.3 32 32 32h160v160c0 17.7 14.3 32 32 32s32-14.3 32-32V352h160c17.7 0 32-14.3 32-32s-14.3-32-32-32H352z"/></svg>Add</button></div>
       ${creating ? '<form class="chatbar" id="nf"><input id="nn" type="text" maxlength="30" placeholder="Album name" aria-label="Album name"><button>Create</button></form>' : ''}
       <div class="grid" style="margin-top:10px">${tile('all', DEFAULT_ALBUM, saved[me.id])}${my.map(a => tile(a.id, a.name, a.items)).join('')}</div>`;
@@ -562,11 +633,8 @@ function pageMe() {
     const sw = e.target.closest('[data-sw]'); if (sw) login(sw.dataset.sw);
     const cx = e.target.closest('[data-cancel]');
     if (cx) { const b = bookings[+cx.dataset.cancel];
-      $('dlgP').textContent = `${b.design.name} · ${b.design.man}, ${fmtDate(b.date)} ${b.time}. The slot will open up again.`;
-      $('dlg').hidden = $('dlgBack').hidden = false;
-      const close = () => { $('dlg').hidden = $('dlgBack').hidden = true; };
-      $('dlgKeep').onclick = $('dlgBack').onclick = close;
-      $('dlgYes').onclick = () => { close(); if (b.status === 'booked') { b.status = 'cancelled'; b.slot.booking = null; b.slot.taken = false; } drawHistory(); };
+      confirmDlg({ title: 'Cancel this booking?', msg: `${b.design.name} · ${b.design.man}, ${fmtDate(b.date)} ${b.time}. The slot will open up again.`, no: 'Keep booking', yes: 'Cancel booking',
+        onYes: () => { if (b.status === 'booked') { b.status = 'cancelled'; b.slot.booking = null; b.slot.taken = false; } drawHistory(); } });
       return; }
     const r = e.target.closest('[data-k]');
     if (!isMan() || !r) return;
@@ -613,7 +681,7 @@ function renderSlotDetail() {
   $('page').innerHTML = `<button class="back" id="back">← Back</button><h2 style="margin-top:4px">${fmtDate(s.date)}, ${s.time}</h2>
     <div class="conf"><dl><dt>Customer</dt><dd>${esc(accounts[b.cust].name)}</dd>
     <dt>Design</dt><dd>${esc(b.design.id)} · ${esc(b.design.name)}</dd><dt>Price range</dt><dd>${price(b.design)}</dd></dl></div>
-    <div class="ph" style="margin-top:12px;max-width:200px"></div>
+    <div class="ph" style="margin-top:12px;max-width:200px;${phStyle(b.design)}"></div>
     <h2>Customer note</h2>${b.note ? `<p class="msg">${esc(b.note)}</p>` : '<p class="msg sec">No note</p>'}
     <h2>Reference photo</h2>${b.photo ? `${imgTag(b.photo, 'Customer reference photo', 'style="width:140px;height:140px"')}<div class="sub">${esc(b.photoName)}</div>` :'<p class="msg sec">No photo</p>'}
     <p class="msg sec" style="margin-top:18px">Reopening makes this time bookable again and releases this booking.</p>
