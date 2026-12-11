@@ -241,8 +241,8 @@ function compute() {
 const heartSVG = '<svg viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-9.2-9.4C1.6 7.6 3.6 4.5 6.8 4.5c2 0 3.5 1.1 5.2 3 1.7-1.9 3.2-3 5.2-3 3.2 0 5.2 3.1 4 6.6-1.7 4.8-9.2 9.4-9.2 9.4z"/></svg>';
 const heartBtn = d => { if (isMan()) return ''; const on = !!(me && saved[me.id].includes(d.id));
   return `<button class="heart${on ? ' on' : ''}" data-heart="${d.id}" aria-pressed="${on}" aria-label="${on ? 'Remove from saved' : 'Save'}">${heartSVG}</button>`; };
-const cardHTML = d => `<article><div class="ph" role="button" tabindex="0" data-id="${d.id}" aria-label="Open design by ${esc(d.man)}" style="cursor:pointer;${phStyle(d)}"></div>
-  <div class="meta"><div class="mrow"><button class="name" data-id="${d.id}">${esc(d.man)}</button>${heartBtn(d)}</div>
+const cardHTML = d => `<article><div class="ph" role="button" tabindex="0" data-id="${d.id}" aria-label="Open ${esc(d.name)}" style="cursor:pointer;${phStyle(d)}"></div>
+  <div class="meta"><div class="mrow"><button class="name" data-id="${d.id}">${esc(d.name)}</button>${heartBtn(d)}</div>
   <div class="sub">${price(d)} · ${esc(d.area)}</div></div></article>`;
 
 function toggleSave(id) {
@@ -453,7 +453,7 @@ function renderProfile() {
   else actions = me ? '<p class="msg sec">Switch to a customer account on the Profile page to book.</p>' : needLogin('To book a slot,');
   $('page').innerHTML = `<button class="back" id="back">← Back</button>
     <div class="ph" style="${phStyle(d)}"></div>
-    <div class="mrow" style="margin-top:8px"><h2 style="margin:0">${esc(d.man)}</h2>${heartBtn(d)}</div><div class="sub">${price(d)} · ${esc(d.area)}</div>
+    <div class="mrow" style="margin-top:8px"><h2 style="margin:0">${esc(d.name)}</h2>${heartBtn(d)}</div><div class="sub">${esc(d.man)} · ${price(d)} · ${esc(d.area)}</div>
     <div id="albumArea" style="margin-top:8px"></div>
     <div id="slots"></div>${actions}`;
   $('back').onclick = closeProfile;
