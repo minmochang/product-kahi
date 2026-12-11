@@ -110,6 +110,7 @@ h2{font-size:18px;margin:18px 0 10px}
 
 <nav class="nav" aria-label="Main"><div>
   <button data-p="home" aria-label="Explore" title="Explore"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M21 19v-6.733a4 4 0 0 0-1.245-2.9L13.378 3.31a2 2 0 0 0-2.755 0L4.245 9.367A4 4 0 0 0 3 12.267V19a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2"/><path d="M9 15a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v6H9z"/></g></svg></button>
+  <button data-p="works" aria-label="My works" title="My works"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 14v7M14 17.5h7"/></g></svg></button>
   <button data-p="messages" aria-label="Messages" title="Messages"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 10a1 1 0 1 0 0 2a1 1 0 1 0 0-2m4 0a1 1 0 1 0 0 2a1 1 0 1 0 0-2m4 0a1 1 0 1 0 0 2a1 1 0 1 0 0-2"/><path fill="currentColor" d="M12 3C6.49 3 2 6.59 2 11c0 2.91 1.9 5.51 5 6.93V21c0 .38.21.73.55.89c.14.07.29.11.45.11c.21 0 .42-.07.6-.2l3.74-2.8c5.36-.14 9.66-3.68 9.66-8s-4.49-8-10-8m0 14c-.22 0-.43.07-.6.2L9 19v-1.73c0-.41-.25-.78-.64-.93C5.67 15.3 4 13.26 4 11c0-3.31 3.59-6 8-6s8 2.69 8 6s-3.59 6-8 6"/></svg></button>
   <button data-p="album" aria-label="Collection" title="Collection"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19 10H5c-1.103 0-2 .897-2 2v8c0 1.103.897 2 2 2h14c1.103 0 2-.897 2-2v-8c0-1.103-.897-2-2-2M5 20v-8h14l.002 8zM5 6h14v2H5zm2-4h10v2H7z"/></svg></button>
   <button data-p="me" aria-label="Profile" title="Profile"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><path stroke-linejoin="round" d="M4 18a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/><circle cx="12" cy="7" r="3"/></g></svg></button>
@@ -238,7 +239,7 @@ function compute() {
 }
 
 const heartSVG = '<svg viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-9.2-9.4C1.6 7.6 3.6 4.5 6.8 4.5c2 0 3.5 1.1 5.2 3 1.7-1.9 3.2-3 5.2-3 3.2 0 5.2 3.1 4 6.6-1.7 4.8-9.2 9.4-9.2 9.4z"/></svg>';
-const heartBtn = d => { const on = !!(me && saved[me.id].includes(d.id));
+const heartBtn = d => { if (isMan()) return ''; const on = !!(me && saved[me.id].includes(d.id));
   return `<button class="heart${on ? ' on' : ''}" data-heart="${d.id}" aria-pressed="${on}" aria-label="${on ? 'Remove from saved' : 'Save'}">${heartSVG}</button>`; };
 const cardHTML = d => `<article><div class="ph" role="button" tabindex="0" data-id="${d.id}" aria-label="Open design by ${esc(d.man)}" style="cursor:pointer;${phStyle(d)}"></div>
   <div class="meta"><div class="mrow"><button class="name" data-id="${d.id}">${esc(d.man)}</button>${heartBtn(d)}</div>
@@ -346,11 +347,13 @@ function go(p) {
 }
 function renderPage() {
   if (isMan() && page === 'album') page = 'home';
+  if (!isMan() && page === 'works') page = 'home';
   document.querySelector('.nav [data-p=album]').style.display = isMan() ? 'none' : '';
-  document.querySelector('.nav div').style.gridTemplateColumns = isMan() ? 'repeat(3,1fr)' : 'repeat(4,1fr)';
+  document.querySelector('.nav [data-p=works]').style.display = isMan() ? '' : 'none';
+  document.querySelector('.nav div').style.gridTemplateColumns = 'repeat(4,1fr)';
   document.querySelectorAll('.nav button').forEach(b => b.setAttribute('aria-current', b.dataset.p === page ? 'page' : 'false'));
   $('page').onclick = null;
-  ({ home: pageHome, messages: pageMessages, album: pageAlbum, me: pageMe })[page]();
+  ({ home: pageHome, works: pageWorks, messages: pageMessages, album: pageAlbum, me: pageMe })[page]();
   window.scrollTo(0, 0);
 }
 function confirmDlg(o) {
@@ -365,7 +368,6 @@ function needLogin(what) { return `<p class="msg">${what} Log in from the Profil
 
 /* ---------- home ---------- */
 function pageHome() {
-  if (isMan()) return pageWorks();
   if (view === 'profile') return renderProfile();
   $('page').innerHTML = `<div class="topbar"><input id="q" class="search" type="search" placeholder="Search style tags" aria-label="Search style tags" value="${esc(st.text)}">
     <button id="filterBtn" class="iconbtn" aria-label="Filters" title="Filters"><svg viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg>${activeCount() ? '<span class="dot"></span>' : ''}</button></div><div id="wall"></div>`;
@@ -455,7 +457,7 @@ function renderProfile() {
     <div id="albumArea" style="margin-top:8px"></div>
     <div id="slots"></div>${actions}`;
   $('back').onclick = closeProfile;
-  document.querySelector('#page [data-heart]').onclick = () => toggleSave(d.id);
+  const hb = document.querySelector('#page [data-heart]'); if (hb) hb.onclick = () => toggleSave(d.id);
   $('albumArea').onclick = e => { if (e.target.id === 'addAl') { cur.pick = !cur.pick; drawAlbumArea(); } };
   $('albumArea').onchange = e => {
     const al = albums[me.id].find(a => a.id === e.target.dataset.alb); if (!al) return;
